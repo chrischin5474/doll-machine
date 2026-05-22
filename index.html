@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 🎯 加入 Viewport 標籤，確保在手機等行動裝置上正確縮放 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>英語單字夾娃娃機-全載具支援版</title>
+    <style>
+        body { 
+            background-color: #FFF0F5; 
+            font-family: 'Arial', sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; /* 使用 min-height 適應不同高度 */
+            margin: 0; 
+            color: #5D5D5D;
+            touch-action: manipulation; /* 🎯 提升手機點擊反應速度，防止誤觸縮放 */
+        }
+        #claw-machine {
+            background-color: #FFD1DC; 
+            border: 6px solid #FFB6C1;
+            border-radius: 40px;
+            padding: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            /* 🎯 響應式寬度設定：最大 700px，螢幕較小時佔據 95% 寬度 */
+            width: 95%;
+            max-width: 700px;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden; /* 防止內部重疊元素超出邊界 */
+        }
+        #game-header {
+            background-color: #FFFFFF;
+            border-radius: 20px;
+            padding: 10px;
+            margin-bottom: 15px;
+            font-size: clamp(1.1rem, 4vw, 1.5rem); /* 🎯 動態字體大小 */
+            font-weight: bold;
+            color: #FF85A2;
+        }
+        #game-window {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            background-color: #F0F8FF; 
+            border-radius: 20px;
+            overflow: hidden; 
+            border: 3px solid #FFFFFF;
+            box-sizing: border-box;
+        }
+        #claw {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 60px;
+            background-color: #FF5D8F; 
+            border-radius: 0 0 15px 15px;
+            z-index: 10;
+            transition: top 0.3s ease-in-out; 
+        }
+        #claw::before, #claw::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            width: 15px;
+            height: 30px;
+            background-color: #FF5D8F;
+            border-radius: 10px;
+        }
+        #claw::before { left: 10px; transform: rotate(-30deg); }
+        #claw::after { right: 10px; transform: rotate(30deg); }
+
+        #track {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            height: 60px;
+        }
+        .letter-ball {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background-color: #B9E6FF; 
+            border: 3px solid #FFFFFF;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.6rem;
+            color: #FFFFFF;
+            box-shadow: 2px 4px 6px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        #slots-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+            background: #FFFFFF;
+            padding: 15px;
+            border-radius: 20px;
+            flex-wrap: wrap; /* 🎯 讓字母太多時能在手機上換行 */
+        }
+        .slot {
+            width: 45px;
+            height: 45px;
+            border: 3px dashed #FFB6C1;
+            border-radius: 15px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            color: #FF5D8F;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #FFFBFB;
+        }
+        #control-panel {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            align-items: center;
+            margin-top: 15px;
+            flex-wrap: wrap; /* 🎯 在小螢幕上按鈕會自動換行排列 */
+        }
+        .btn {
+            padding: 12px 20px;
+            font-size: clamp(1rem, 3.5vw, 1.1rem);
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: 0.2s;
+            flex-grow: 1; /* 🎯 讓按鈕在小螢幕時能均勻延展 */
+            max-width: 150px;
+        }
+        .btn-catch { background-color: #4AD6B2; max-width: 200px; } 
+        .btn-audio { background-color: #92D4F8; } 
+        .btn-next { background-color: #FFA500; display: none; }
+        .btn-end { background-color: #FF6B6B; } 
+        .btn:active { transform: scale(0.95); }
+
+        /* 🎯 開始與結束畫面的共用樣式 */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 240, 245, 0.95);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 34px; /* 貼合外框圓角 */
+        }
+        .overlay-screen h2 { font-size: clamp(2rem, 6vw, 2.5rem); color: #FF5D8F; margin-bottom: 10px; text-align: center;}
+        .overlay-screen p { font-size: clamp(1.2rem, 4vw, 1.5rem); color: #5D5D5D; margin-bottom: 25px; text-align: center;}
+        
+        #end-screen { display: none; }
+        #start-screen { display: flex; } /* 預設顯示開始畫面 */
+
+    </style>
+</head>
+<body>
+
+<div id="claw-machine">
+    <!-- 🎯 新增：開始畫面 -->
+    <div id="start-screen" class="overlay-screen">
+        <h2>🎪 英語單字夾娃娃 🎪</h2>
+        <p>準備好挑戰你的單字力了嗎？</p>
+        <button class="btn btn-catch" style="max-width: 250px; font-size: 1.5rem; padding: 15px 40px;" onclick="startGame()">開始遊戲 🚀</button>
+    </div>
+
+    <!-- 結束畫面 -->
+    <div id="end-screen" class="overlay-screen">
+        <h2>🎮 遊戲結束 🎮</h2>
+        <p>太棒了！今天總共完成了 <span id="final-score" style="color: #FFA500; font-weight: bold; font-size: 2rem;">0</span> 題單字！</p>
+        <!-- 🎯 修改為呼叫 resetGame()，無縫再玩一次 -->
+        <button class="btn btn-audio" onclick="resetGame()">再玩一次 🔄</button>
+    </div>
+
+    <div id="game-header">
+        第 <span id="level-display">1</span> 題 | 提示：<span id="hint-display">資料讀取中...</span>
+    </div>
+
+    <div id="game-window">
+        <div id="claw"></div>
+        <div id="track"></div>
+    </div>
+
+    <div id="slots-container">
+        <!-- 挖空的單字欄位會在這裡生成 -->
+    </div>
+
+    <div id="control-panel">
+        <button class="btn btn-audio" onclick="speakWord()">點我發音 👄</button>
+        <button class="btn btn-catch" onclick="dropClaw()">按（夾取） 🕹️</button>
+        <button class="btn btn-next" id="next-btn" onclick="nextLevel()">下一題 ➡️</button>
+        <button class="btn btn-end" onclick="endGame()">結束 🛑</button>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbweU3Ca6Ktf_9mqKSf5w2xazDGJXSxiqizkg2QyMfUgiGwlj0O3XGkKnIha5qpnTeEq/exec'; 
+    
+    let wordList = [];      
+    let currentLevel = 0;   
+    let targetWord = "";
+    let wordHint = "";
+    let lettersArray = [];
+    let isClawing = false; 
+    let filledSlots = []; 
+    let animationFrameId = null; 
+    let completedCount = 0; 
+    let isGameActive = false; // 控制遊戲是否正在進行
+
+    const ballColors = ['#B9E6FF', '#FFF2CC', '#FFD1DC', '#D1F2D9', '#E8D7FF'];
+
+    // 提前獲取資料
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+    fetch(API_URL, { signal: controller.signal })
+        .then(res => res.json())
+        .then(data => {
+            clearTimeout(timeoutId);
+            wordList = data;
+            document.getElementById('hint-display').innerText = "準備就緒！請按開始";
+        })
+        .catch(err => {
+            clearTimeout(timeoutId);
+            console.log("雲端連線逾時，啟動核心單字庫。");
+            wordList = [
+                { word: "tall", hint: "高的" },
+                { word: "short", hint: "矮的" },
+                { word: "student", hint: "學生" },
+                { word: "teacher", hint: "教師" },
+                { word: "doctor", hint: "醫生" },
+                { word: "nurse", hint: "護理師" },
+                { word: "cook", hint: "廚師" },
+                { word: "driver", hint: "司機" }
+            ];
+            document.getElementById('hint-display').innerText = "準備就緒！請按開始";
+        });
+
+    // 🎯 取得動態的遊戲視窗寬度
+    function getGameWidth() {
+        return document.getElementById('game-window').clientWidth;
+    }
+
+    // 🎯 開始遊戲按鈕邏輯
+    function startGame() {
+        if (wordList.length === 0) {
+            alert("題庫載入中，請稍候一秒鐘再試！");
+            return;
+        }
+        document.getElementById('start-screen').style.display = 'none';
+        isGameActive = true;
+        loadLevel();
+    }
+
+    // 🎯 再玩一次按鈕邏輯（無縫重置）
+    function resetGame() {
+        document.getElementById('end-screen').style.display = 'none';
+        currentLevel = 0;
+        completedCount = 0;
+        isGameActive = true;
+        
+        // 打亂題庫順序，讓每次玩都不一樣
+        wordList.sort(() => Math.random() - 0.5);
+        
+        loadLevel();
+    }
+
+    function loadLevel() {
+        if (!isGameActive) return;
+        if (currentLevel >= wordList.length) {
+            alert("🎉 太厲害了！你已經完成了所有的單字挑戰！");
+            endGame(); 
+            return;
+        }
+
+        document.getElementById('level-display').innerText = currentLevel + 1;
+        document.getElementById('next-btn').style.display = 'none';
+
+        targetWord = wordList[currentLevel].word.toLowerCase().trim();
+        wordHint = wordList[currentLevel].hint;
+        document.getElementById('hint-display').innerText = wordHint;
+
+        filledSlots = new Array(targetWord.length).fill(false);
+
+        const slotsContainer = document.getElementById('slots-container');
+        slotsContainer.innerHTML = '';
+        for (let i = 0; i < targetWord.length; i++) {
+            let slot = document.createElement('div');
+            slot.className = 'slot';
+            slot.id = 'slot-' + i; 
+            slotsContainer.appendChild(slot);
+        }
+
+        let pool = targetWord.split('');
+        const alphabet = "abcdefghijklmnopqrstuvwxyz";
+        while(pool.length < 10) { 
+            let randomChar = alphabet[Math.floor(Math.random() * 26)];
+            pool.push(randomChar);
+        }
+        pool.sort(() => Math.random() - 0.5);
+
+        // 🎯 根據當前視窗寬度動態分配初始位置
+        let windowW = getGameWidth();
+        let spacing = Math.max(80, windowW / 5); // 確保球之間有足夠間距
+
+        lettersArray = pool.map((char, index) => {
+            return {
+                char: char,
+                x: windowW + (index * spacing), // 從畫面右側外開始排隊
+                color: ballColors[index % ballColors.length]
+            };
+        });
+
+        if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+        }
+        moveLetters();
+    }
+
+    function moveLetters() {
+        if (!isGameActive) return; // 如果遊戲沒在進行就停止動畫
+
+        const track = document.getElementById('track');
+        track.innerHTML = ''; 
+        let windowW = getGameWidth();
+        let ballWidth = 50;
+
+        lettersArray.forEach(l => {
+            // 🎯 動態調整速度：螢幕寬度的一定比例，確保各種載具感受到的速度相近
+            let speed = Math.max(1.5, windowW * 0.003); 
+            l.x -= speed; 
+
+            // 如果球跑出左邊界
+            if (l.x < -ballWidth) {
+                let maxX = Math.max(...lettersArray.map(b => b.x));
+                // 將球移到最後一顆球的後面，確保間距
+                l.x = Math.max(windowW, maxX + Math.max(80, windowW / 5));
+            }
+
+            let ball = document.createElement('div');
+            ball.className = 'letter-ball';
+            ball.innerText = l.char;
+            ball.style.left = l.x + 'px';
+            ball.style.backgroundColor = l.color;
+            track.appendChild(ball);
+        });
+
+        animationFrameId = requestAnimationFrame(moveLetters);
+    }
+
+    function dropClaw() {
+        if (!isGameActive || isClawing) return; 
+        if (filledSlots.every(slot => slot === true)) return;
+
+        isClawing = true;
+        const claw = document.getElementById('claw');
+        claw.style.top = '130px';
+
+        setTimeout(() => {
+            let validTargets = [];
+            let windowW = getGameWidth();
+            let center = windowW / 2; // 夾子的中心點 X 座標
+            let ballWidth = 50;
+            
+            // 🎯 動態判定抓取範圍 (中心點左右約 45px 內)
+            lettersArray.forEach((l, index) => {
+                let ballCenter = l.x + (ballWidth / 2);
+                let distance = Math.abs(ballCenter - center); 
+                
+                if (distance < 45) {
+                    validTargets.push({ index: index, dist: distance, char: l.char });
+                }
+            });
+
+            if (validTargets.length > 0) {
+                validTargets.sort((a, b) => a.dist - b.dist);
+                let closestBall = validTargets[0];
+                let caughtIndex = closestBall.index;
+                let caughtLetter = closestBall.char;
+                
+                let targetIndices = [];
+                for(let i = 0; i < targetWord.length; i++) {
+                    if (targetWord[i] === caughtLetter && !filledSlots[i]) {
+                        targetIndices.push(i);
+                    }
+                }
+
+                if (targetIndices.length > 0) {
+                    let slotToFill = targetIndices[0];
+                    document.getElementById('slot-' + slotToFill).innerText = caughtLetter;
+                    filledSlots[slotToFill] = true;
+                    
+                    lettersArray.splice(caughtIndex, 1);
+
+                    if (filledSlots.every(slot => slot === true)) {
+                        completedCount++; 
+                        setTimeout(() => {
+                            alert("🎉 太棒了！順利拼出完整單字！點擊『下一題』挑戰下一關吧！");
+                            document.getElementById('next-btn').style.display = 'block';
+                        }, 300);
+                    }
+                } else {
+                    alert("❌ 這個字 [" + caughtLetter + "] 不在單字裡，或者這個字母已經填滿囉！");
+                }
+            } else {
+                alert("💨 沒抓到，算準時間再按一次！");
+            }
+
+            claw.style.top = '0px';
+            setTimeout(() => { isClawing = false; }, 300);
+
+        }, 300);
+    }
+
+    function nextLevel() {
+        currentLevel++; 
+        loadLevel();    
+    }
+
+    function endGame() {
+        isGameActive = false;
+        if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+        }
+        document.getElementById('final-score').innerText = completedCount;
+        document.getElementById('end-screen').style.display = 'flex';
+    }
+
+    function speakWord() {
+        if(!targetWord) return;
+        let utterance = new SpeechSynthesisUtterance(targetWord);
+        utterance.lang = 'en-US';
+        speechSynthesis.speak(utterance);
+    }
+</script>
+
+</body>
+</html>
